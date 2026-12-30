@@ -1,0 +1,5 @@
+<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" stroke="#087064" fill="none" stroke-width="2.8">
+  <circle cx="18" cy="18" r="15.5" stroke-dasharray="61 14 16 6" transform="rotate(-24 18 18)"/>
+  <path d="M7 25 13 14 19 20 29 6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="29" cy="6" r="4" stroke="none" fill="#087064"/>
+</svg>
