@@ -354,7 +354,7 @@ body:has(dialog[open]){overflow:hidden}
   #bar .crumb,.searchButton kbd{display:none}
   #bar strong{font-size:14px}
   .searchButton{width:34px;min-width:34px;font-size:0;padding:6px;justify-content:center;background:none;border:0;gap:0}
-  .searchButton .ico,#bar .ib .ico{width:19px;height:19px;color:#43565c}
+  .searchButton .ico,#bar .ib .ico{width:19px;height:19px;color:var(--hint,#43565c)}
   .heading{padding:17px 1px;flex-wrap:wrap;gap:12px}
   .heading h1{font-size:22px}
   .heading p{font-size:12px}
@@ -422,7 +422,7 @@ body:has(dialog[open]){overflow:hidden}
 .analysis p{font-size:14px}
 @media(max-width:620px){
   .barTitle{display:none}
-  .mobileName{display:inline-block;color:var(--accent);letter-spacing:.035em}
+  .mobileName{display:inline-flex;align-items:center;min-width:44px;min-height:44px;color:var(--accent);letter-spacing:.12em}
   .picker .tabs{gap:14px}
   .heading .buttons .btn{font-size:11px;padding-inline:6px}
   .heading .buttons .ico{width:13px}

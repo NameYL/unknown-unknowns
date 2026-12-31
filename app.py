@@ -14,6 +14,7 @@ import urllib.parse as up
 import xml.etree.ElementTree as ET
 
 import insights
+import context_import
 import signals
 import jobs
 import subscriptions
@@ -85,7 +86,7 @@ def state(db):
 def rss(db):
     root = ET.Element('rss',version='2.0')
     channel = ET.SubElement(root,'channel')
-    ET.SubElement(channel,'title').text='Unknown Unknowns · 认知发现'
+    ET.SubElement(channel,'title').text=f'{st.PRODUCT_NAME} · Unknown Unknowns'
     ET.SubElement(channel,'link').text='http://127.0.0.1:8765/'
     ET.SubElement(channel,'description').text='仅供本人在本机阅读'
     for index,r in enumerate(insights.published(db)):
@@ -126,6 +127,11 @@ def export(db,kind,day,fmt):
     return (st.dump(obj) if fmt=='json' else md).encode()
 
 
+class LocalServer(ThreadingHTTPServer):
+    def service_actions(self):
+        context_import.reap()
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version='UnknownUnknowns/1'
     def log_message(self,*args):
@@ -156,8 +162,10 @@ class Handler(BaseHTTPRequestHandler):
         path = up.urlsplit(self.path)
         name = path.path
         q = dict(up.parse_qsl(path.query))
+        if name.startswith('/api/context/'):
+            return self.private_context(name.removeprefix('/api/context/'),q)
         if self.command=='GET':
-            if name in ('/','/index.html','/app.js','/daily.js','/signals.js','/library.js','/insights.js','/style.css','/theme.css','/workspace.css','/favicon.svg'):
+            if name in ('/','/index.html','/app.js','/daily.js','/signals.js','/library.js','/insights.js','/context.js','/context.css','/style.css','/theme.css','/workspace.css','/favicon.svg'):
                 asset = STATIC / (name[1:] or 'index.html')
                 if asset.is_file():
                     mime = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}
@@ -237,6 +245,49 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(result)
         self.send({'error':'没有这个页面'},status=404)
 
+    def private_context(self,action,q):
+        # No file paths, identifiers or personal search terms in URLs. Custom header forces
+        # cross-origin browser clients to preflight. This service never grants CORS access.
+        if self.command!='POST' or self.headers.get("X-UU-Context")!='local-v1':
+            return self.send({"error":"请打开本机的个人上下文页面"},status=403)
+        if self.headers.get('Transfer-Encoding') or len(self.headers.get_all('Content-Length',[]))!=1:
+            return self.send({"error":"请提交完整的本地文件或请求"},status=400)
+        result=None
+        try:
+            size=int(self.headers.get("Content-Length","0"))
+            media=self.headers.get_content_type()
+            if action=="preview":
+                if media!="application/octet-stream" or q.keys()-{"format","suffix"}:
+                    raise ValueError("请提交本地导出文件")
+                self.connection.settimeout(90)
+                result=context_import.upload(self.rfile,size,q.get("suffix",""),q.get("format","auto"),
+                                             self.headers.get("X-UU-Draft"))
+            else:
+                if media!="application/json" or size<2 or size>160000 or q:
+                    raise ValueError("请使用本机上下文接口")
+                self.connection.settimeout(60)
+                raw=self.rfile.read(size)
+                if len(raw)!=size:
+                    raise ValueError("请求内容不完整")
+                p=json.loads(raw)
+                if not isinstance(p,dict):
+                    raise ValueError("请求格式应为 JSON 对象")
+                result=context_import.action(action,p)
+            return self.send(result)
+        except (BrokenPipeError,ConnectionResetError):
+            if action in ('begin','preview') and result:
+                context_import.discard(result.get('token'))
+            return
+        except (UnicodeError,json.JSONDecodeError,OverflowError,RecursionError,TypeError):
+            return self.send({"error":"无法读取文件或请求，请检查格式与编码"},status=400)
+        except ValueError as exc:
+            msg=str(exc)
+            # Do not reflect invalid field values, file names or raw conversation text.
+            return self.send({"error":msg[:180] if re.match(r'^[一-鿿]|^(CSV|ZIP|JSON)',msg) else
+                              "导入参数无效，请检查输入和选择范围"},status=400)
+        except Exception:
+            return self.send({"error":"本地处理未完成。请检查文件格式、磁盘空间或尝试分批导入。"},status=500)
+
     def do_GET(self):
         try:
             self.handle_method()
@@ -270,7 +321,7 @@ def main():
         elif args.command!='serve':
             print(jobs.perform(args.command))
         else:
-            with ThreadingHTTPServer(('127.0.0.1',args.port),Handler) as server:
+            with LocalServer(('127.0.0.1',args.port),Handler) as server:
                 if not args.no_schedule:
                     threading.Thread(target=jobs.scheduler,name='schedule',daemon=True).start()
                 print(f'http://127.0.0.1:{server.server_port}/',flush=True)

@@ -118,6 +118,19 @@ class IdentityAndArchive(Isolated):
                 self.assertEqual(db.execute('SELECT * FROM '+name).fetchall(),rows)
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0],"ok")
 
+    def test_upgrades_preserve_local_records_and_require_opt_in_for_new_sources(self):
+        with st.connect(True) as db:
+            enabled={r[0] for r in db.execute("SELECT id FROM sources WHERE enabled=1")}
+            self.assertEqual(enabled,{s['id'] for s in S.values() if s['enabled']})
+            key=next(iter(enabled))
+            db.execute("DELETE FROM sources WHERE id=?",(key,))
+            db.execute("UPDATE nodes SET data=json_set(data,'$.published','')")
+            original=dict(db.execute("SELECT id,data FROM nodes"))
+        st.init()
+        with st.connect() as db:
+            self.assertEqual({r[0] for r in db.execute("SELECT id FROM sources WHERE enabled=1")},enabled-{key})
+            self.assertEqual(dict(db.execute("SELECT id,data FROM nodes")),original)
+
     def test_search_cjk_english_literal_and_user_alias(self):
         with st.connect(True) as db:
             st.merge_items(db,S["weekly"],[material('Cache layers',note='面向数据库的细粒度并发控制')],WHEN)
@@ -312,6 +325,23 @@ class SourceTests(Isolated):
 
 
 class SignalAndOutcomeTests(Isolated):
+    def test_display_name_on_new_exports_preserves_archived_titles(self):
+        day=str(DAY)
+        reporting.publish_daily(day)
+        for kind in ('weekly','monthly'):
+            reporting.aggregate(kind,day)
+        with st.connect(True) as db:
+            rss=ET.fromstring(app.rss(db))
+            self.assertEqual(rss.findtext('channel/title'),'另见 · Unknown Unknowns')
+            self.assertEqual(rss.findtext('channel/link'),'http://127.0.0.1:8765/')
+            self.assertEqual(ET.fromstring(subscriptions.opml(db)).findtext('head/title'),'另见 · 已启用的 RSS 与 Atom')
+            for kind,title in [('daily','另见日报'),('weekly','另见周报'),('monthly','另见月报')]:
+                self.assertEqual(app.export(db,kind,day,'md').decode().splitlines()[0],f'# {day} · {title}')
+            db.execute("UPDATE reports SET title='归档原题' WHERE kind='daily'")
+        st.init()
+        with st.connect() as db:
+            self.assertEqual(app.export(db,'daily',day,'md').decode().splitlines()[0],f'# {day} · 归档原题')
+
     def test_multiple_desks_same_publisher_reprints_and_mention_excerpts(self):
         a=material("Wasm and pipelines",id="a",source="ax_lo",sources=['ax_lo','github'])
         b=material("WebAssembly in compilers",id="b",source="ax_pl",url="https://example.org/b")

@@ -5,11 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f6f7f9">
   <meta name="referrer" content="no-referrer">
-  <title>今日发现 · 超越认知</title>
+  <title>今日发现 · 另见</title>
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/context.css">
+  <script src="/context.js" defer></script>
   <script src="/signals.js" defer></script>
   <script src="/library.js" defer></script>
   <script src="/insights.js" defer></script>
@@ -20,13 +22,13 @@
   <a href="#main" class="skip" id="skip">跳至正文</a>
   <div id="shade" data-do="menu"></div>
   <aside id="sidebar" aria-label="工作台">
-    <a class="brand" href="#today">
+    <a class="brand" href="#today" title="返回今日发现">
       <svg viewBox="0 0 36 36" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.7" aria-hidden="true">
         <circle cx="18" cy="18" r="15.5" stroke-dasharray="61 14 16 6" transform="rotate(-24 18 18)"/>
         <path d="M7 25 13 14 19 20 29 6" stroke-linejoin="round" stroke-linecap="round"/>
         <circle cx="29" cy="6" r="4" stroke="none" fill="currentColor"/>
       </svg>
-      <span>超越认知<small>Unknown Unknowns</small></span>
+      <span><span id="productName">另见</span><small lang="en">Unknown Unknowns</small></span>
     </a>
     <nav id="nav" aria-label="导航"></nav>
     <a id="runtime" href="#status">本地工作台</a>

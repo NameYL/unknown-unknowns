@@ -8,10 +8,12 @@ from pathlib import Path
 import store as st
 import models
 import insights
+import context_store
 import signals
 from insights import evaluation
 
-TITLES = {'daily':'认知发现日报','weekly':'认知发现周报','monthly':'知识结构月报'}
+TITLES = {kind:st.PRODUCT_NAME + label for kind,label in
+          [('daily','日报'),('weekly','周报'),('monthly','月报')]}
 FIELDS = dict(summary='一句话解释', problem='解决的问题', why='推荐依据', gap='熟悉度证据', connection='已有联系与适用边界',
               decision='可能改变的选择', example='具体例子',cost='学习成本',depth='建议投入',analysis='模型补充 · 待核实')
 
@@ -76,6 +78,10 @@ def candidate_input(db,day):
             item['kind'] = 'explore'
         items.append(item)
     profile=st.nodes(db)
+    followed=context_store.followed()
+    for n in profile:
+        if n["id"] in followed:
+            n["context_followed"]=True
     signals.annotate(items,profile)
     return dict(day=day,items=items,nodes=profile,history=history,settings=s,feedback=feedback(db))
 

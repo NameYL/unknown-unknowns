@@ -28,3 +28,27 @@ backups/
 reports/
 archives/
 dist/
+
+# Files selected for personal context stay outside source control.
+private/
+chat_sessions/
+chat.html
+conversations*.json
+conversations*.jsonl
+user.json
+shared_conversations.json
+result.json
+messages.json
+chatlab*.json*
+rollout-*.jsonl
+*.zip
+History
+History.*
+History*.json
+BrowserHistory*.json
+browser-history*.csv
+context-template*.csv
+个人上下文*.json*
+对话背景*.md
+聊天记录*.txt
+聊天记录*.csv

@@ -2,8 +2,15 @@
 // All remote text is rendered as text. Only validated HTTP links leave the dashboard.
 const $ = (sel, root=document) => root.querySelector(sel);
 const all = (sel, root=document) => [...root.querySelectorAll(sel)];
+const productName = $('#productName').textContent;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const paths = {
+  browser:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M3 12h18 M12 3c6 5 6 13 0 18-6-5-6-13 0-18z',
+  context:'M3 4h14a2 2 0 0 1 2 2v8H9l-5 4v-4H3z M8 8h6M8 11h4 M11 17h5l4 3v-3h2V9',
+  upload:'M4 15v5h16v-5M12 16V3M7 8l5-5 5 5',
+  lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
+  copy:'M8 8h12v13H8z M15 5V3H3v13h2',
+  remove:'M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7',
   signals:'M4.5 19.5a10 10 0 1 1 15 0 M7.5 16a6 6 0 1 1 9 0 M12 12l6-7 M12 10a2 2 0 1 1-.01 0 M12 15v6',
   insights:'M3 3v18h18M7 16l4-5 4 2 6-8 M16 5h5v5',
   spark:'M14 3l2.5 6.5L23 12l-6.5 2.5L14 21l-2.5-6.5L5 12l6.5-2.5L14 3 M5 2v5M2.5 4.5h5',
@@ -47,7 +54,8 @@ function link(raw,label,cls='textlink') {
   } catch { return ''; }
 }
 const pageLabels={today:'今日发现',insights:'发现统计',signals:'跨站线索',flow:'信息流',blind:'认知盲区',cross:'跨学科关联',graph:'知识图谱',saved:'待读与收藏',reports:'历史报告',model:'知识档案',sources:'信息来源',settings:'推荐与设置',status:'运行状态',usage:'用量与成本'};
-const menu={'探索':['today','flow','signals','sources','insights'],'知识库':['saved','blind','cross','graph','model','reports'],'系统':['settings','status','usage']};
+pageLabels.context='个人上下文';
+const menu={'探索':['today','flow','signals','sources','insights'],'知识库':['context','saved','blind','cross','graph','model','reports'],'系统':['settings','status','usage']};
 const kinds={concept:'概念',project:'项目',paper:'研究',foundation:'基础知识',transfer:'跨学科',explore:'独立探索',counter:'反方观点',news:'动态'};
 const shortKinds={concept:'概念',project:'项目',paper:'研究',foundation:'基础',transfer:'跨域',explore:'探索',counter:'纠偏'};
 const lanes={direct:'项目相关',foundation:'基础与前置',frontier:'前沿研究',transfer:'跨学科迁移',explore:'独立探索',counter:'反例与纠偏'};
@@ -109,11 +117,12 @@ function shell(){
     if(ids.includes(page))section=name;
     return `<div class="group">${name}</div>`+ids.map(id=>`<a href="#${id}" ${id===page?'aria-current="page"':''}>${icon(id,18)}${pageLabels[id]}${id==='saved'&&(data.saved.length+data.status.folders)?`<small>${num(data.saved.length+data.status.folders)}</small>`:''}</a>`).join('');
   }).join('');
-  $('#bar').innerHTML=`${ib('menu','导航','menu','toggleNav')}<span class="crumb">${section}${icon('right',13)}</span><strong class="barTitle">${pageLabels[page]}</strong><strong class="mobileName">超越认知</strong><span class="spacer"></span>
+  $('#bar').innerHTML=`${ib('menu','导航','menu','toggleNav')}<span class="crumb">${section}${icon('right',13)}</span><strong class="barTitle">${pageLabels[page]}</strong>
+    <a class="mobileName" href="#today" title="返回今日发现"><strong>${esc(productName)}</strong></a><span class="spacer"></span>
     <button data-do="search" class="searchButton">${icon('search',16)}搜索知识、项目或论文<kbd>⌘ K</kbd></button>
     ${ib('theme','切换明暗主题',document.documentElement.dataset.theme==='dark'?'sun':'moon')}${ib('reload','刷新本页','reload',running?'spinning':'')}`;
   $('#runtime').innerHTML=`<i class="dot ${running?'work':''}"></i><span>${running?'后台任务执行中':'本地服务在线'}<small>${num(data.status.total_items)} 条资料 · ${num(data.nodes.length)} 个节点</small></span>`;
-  document.title=pageLabels[page]+' · 超越认知';
+  document.title=pageLabels[page]+' · '+productName;
 }
 function safeAutoRefresh() {
   return !modal.open&&!document.hidden&&!document.activeElement?.matches('input,select,textarea')&&
@@ -152,6 +161,7 @@ function tabs(labels,selected,op='tab') {
   return `<div class="tabs">${Object.entries(labels).map(([key,val])=>`<button type="button" data-do="${op}" data-val="${esc(key)}" aria-pressed="${key===selected}">${esc(val)}</button>`).join('')}</div>`;
 }
 function go(target,next={}) {
+  if(page==='context'&&local!==next)contextLeave(local);
   if(modal.open) modal.close();
   document.body.classList.remove('drawer');
   if(location.hash!=='#'+target)history.pushState({},'','#'+target);
@@ -170,7 +180,7 @@ function render() {
   const y=window.scrollY;
   main.dataset.page=page;
   main.classList.toggle('isReading',!!local.read);
-  main.innerHTML=({today:todayPage, signals:signalsPage, insights:insightsPage, flow:flowPage, saved:savedPage, reports:reportsPage, blind:blindPage,graph:graphPage,model:modelPage,cross:crossPage,settings:settingsPage,sources:sourcesPage,status:statusPage,usage:usagePage})[page]();
+  main.innerHTML=({today:todayPage,context:contextPage,signals:signalsPage, insights:insightsPage, flow:flowPage, saved:savedPage, reports:reportsPage, blind:blindPage,graph:graphPage,model:modelPage,cross:crossPage,settings:settingsPage,sources:sourcesPage,status:statusPage,usage:usagePage})[page]();
   if(page==='graph')wireGraph();
   $('.tabs [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   if(page==='settings')weightsTotal();
@@ -309,7 +319,7 @@ function crossPage(){
 }
 function modelPage(){
   const entries=filteredNodes().sort((a,b)=>b.level-a.level||b.interest-a.interest||a.zh.localeCompare(b.zh,'zh'));
-  return heading(`${entries.length} 个匹配节点 · L0 仅表示没有接触证据，兴趣单独计算。`,downloads('knowledge')+btn('edit','新建节点','plus','primary'))+
+  return heading(`${entries.length} 个匹配节点 · L0 仅表示没有接触证据，兴趣单独计算。`,btn('context','从对话导入','context')+downloads('knowledge')+btn('edit','新建节点','plus','primary'))+
     `<section class="panel">${nodeFilters()}
     ${entries.map(n=>`<div class="nodeEntry"><div><button type="button" data-do="node" data-val="${esc(n.id)}">${esc(n.zh)}</button><small>${esc(n.en!==n.zh?n.en:'')}</small></div>
       <span>${esc(n.domain||'未分类')}</span><span>L${n.level} · ${esc(levels[n.level])}</span><span>兴趣 ${n.interest}/5</span>
@@ -541,10 +551,12 @@ function focusNode(id) {
 }
 async function clickAction(el) {
   const {do:op,val,kind}=el.dataset;
+  if(op.startsWith('ctx'))return contextAction(el);
   switch(op){
     case 'close':modal.close();return;
     case 'menu':document.body.classList.toggle('drawer');return;
     case 'reload':{
+      if(page==='context'){await contextRefresh();return}
       if(page==='flow'&&local.result){await load(false);await queryLibrary(local)}
       else if(page==='signals'){local.signalData=null;await load()}
       else if(page==='insights'){local.insights=null;await load()}
@@ -674,6 +686,7 @@ async function clickAction(el) {
 }
 async function submitForm(form){
   const fd=new FormData(form), obj=Object.fromEntries(fd);
+  if(form.id.startsWith('ctx'))return contextSubmit(form,obj);
   switch(form.id){
     case 'globalForm':await getItems(obj.q);return;
     case 'flowForm':await queryLibrary({...local,...obj,exact:obj.q===local.q?local.exact:'',offset:0});return;
@@ -696,7 +709,20 @@ async function submitForm(form){
         else delete params[field];
       }
       for(const field of ['aliases','projects'])params[field]=obj[field].split(/[,，、\n]/).map(x=>x.trim()).filter(Boolean);
+      const fromContext=form.dataset.contextAlias;
+      const original=local.summary?.topics?.find(t=>t.id===fromContext);
+      if(fromContext&&original&&![params.zh,params.en,...params.aliases].some(s=>s.trim().toLowerCase()===original.name.toLowerCase())){
+        throw new Error('请把原主题「'+original.name+'」保留在名称或别名中，方便关联原来的记录。');
+      }
       await api('node',params);
+      if(page==='context'&&fromContext){
+        modal.close();
+        let linked=false;
+        try{await ctxCall('reindex',{confirm:true,link:fromContext});linked=true}catch{}
+        await load(false);
+        if(page==='context')await ctxHomeRefresh(linked?'主题已关联知识档案，关注和熟悉度仍由你决定。':'知识节点已保存，请在我的主题里重新匹配。');
+        return;
+      }
       if(page==='signals'){local.signalData=null;local.read=false;local.signalFilter='unrated'}
       modal.close();await load();toast('已保存知识节点');return;
     }
@@ -746,6 +772,7 @@ document.addEventListener('submit',e=>{
   submitForm(form).catch(showError).finally(()=>{if(button)button.disabled=false});
 });
 document.addEventListener('change',e=>{
+  if(page==='context'&&e.target.closest('.ctxRoot')){contextChange(e.target).catch(showError);return}
   if(e.target.id==='impactSort'){local.sortSource=e.target.value;render();return}
   if(e.target.id==='series'){local.series=e.target.value;render();return}
   if(e.target.id==='kindFilter'){local.tab=e.target.value;local.read=false;local.detailTab='lead';render();return}

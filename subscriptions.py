@@ -62,7 +62,7 @@ def confirm(db,token):
 
 def opml(db):
     root = ET.Element('opml',version='2.0')
-    ET.SubElement(ET.SubElement(root,'head'),'title').text='超越认知 · 已启用的 RSS 与 Atom'
+    ET.SubElement(ET.SubElement(root,'head'),'title').text=f'{st.PRODUCT_NAME} · 已启用的 RSS 与 Atom'
     body = ET.SubElement(root,'body')
     groups = {}
     for s in st.sources(db):

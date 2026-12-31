@@ -16,6 +16,8 @@ import sqlite3
 import urllib.parse as up
 from zoneinfo import ZoneInfo
 
+# Display name only. Keep the storage and service identifiers stable across renames.
+PRODUCT_NAME = '另见'
 DATA = Path(os.environ.setdefault('UU_DATA', str(Path.home() / 'Library/Application Support/UnknownUnknowns/data'))).resolve()
 DB = DATA / 'discovery.db'
 LANES = dict(direct=25, foundation=20, frontier=15, transfer=15, explore=15, counter=10)
@@ -493,18 +495,17 @@ def init():
         db.executescript(SCHEMA)
         if not get(db,'installed'):
             put(db,'installed',stamp())
+        # A program upgrade must not silently opt an existing installation into new network sources.
+        fresh=db.execute("SELECT 1 FROM sources LIMIT 1").fetchone() is None
         for src in feeds.SOURCES:
             db.execute('INSERT INTO sources(id,info,enabled) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET info=excluded.info',
-                       (src['id'],dump(src),int(src['enabled'])))
+                       (src['id'],dump(src),int(fresh and src['enabled'])))
         _migrate_index(db)
         for raw in catalog.catalog():
             n = blank(raw['id']) | raw
             n.update(level=0,interest=4 if n['seed'] else 0,confidence=0,
                      evidence='内置示例方向，未自评理解程度' if n['seed'] else '')
             db.execute('INSERT OR IGNORE INTO nodes VALUES(?,?)',(n['id'],dump(n)))
-            if n['published']:
-                db.execute("UPDATE nodes SET data=json_set(data,'$.published',?) WHERE id=? AND json_extract(data,'$.url')=? AND json_extract(data,'$.published')=''",
-                           (n['published'],n['id'],n['url']))
         for e in catalog.edges():
             if get(db, 'edited/'+e['source']+'/'+e['type']):
                 continue

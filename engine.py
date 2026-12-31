@@ -686,6 +686,8 @@ def recommend(day, items, nodes, history, settings, feedback):
     query = settings.get('focus','')
     query_terms = _tokens(query+' '+lexicon.related_terms(query))
     focus = set(_matches(query,by_name))
+    followed = {key for key,n in model.items() if n.get("context_followed")}
+    focus.update(followed)
     paths,degree = _paths(model,focus,day)
     candidates = []
     for key,n in model.items():
@@ -699,6 +701,9 @@ def recommend(day, items, nodes, history, settings, feedback):
         def add(lane,kind,path,**values):
             if counts[lane]:
                 c = _concept(n,lane,kind,path,model)
+                if key in followed or path[2] in followed:
+                    values['bonus']=values.get('bonus',0)+.04
+                    c['why']+=' 关联到你手动关注的主题，排序加分 0.04。'
                 candidates.append(_grade(c,**grade,level=level,leverage=leverage,credibility=cred,**values))
         if key in TRANSFERS:
             parent = TRANSFERS[key][0]
@@ -800,6 +805,9 @@ def recommend(day, items, nodes, history, settings, feedback):
             families = item.get('n_families') or len({channels.family(k) for k in item.get('sources',[])})
             corroborated = .018 * min(2,max(0,families-1))
             boost = fresh + corroborated + (.035 if item.get('cross_term') else 0.) + (.018 if item.get('spike') else 0.)
+            if followed.intersection(topics):
+                boost+=.04
+                c["why"]+=' 关联到你手动关注的主题，排序加分 0.04。'
             boost += min(2,len(headings))*.041 + min(3,len(topics))*.012
             if src in ('anthropic_eng','anthropic_research','osdi','nsdi','ax_lo','ax_pl',
                        'google_r','codex_deps','leanbook','rattle_docs','meituan'):
